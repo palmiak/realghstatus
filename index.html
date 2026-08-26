@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real GitHub Status</title>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --bg-secondary: #f6f8fa;
+            --text: #24292e;
+            --text-secondary: #57606a;
+            --border: #d0d7de;
+            --link: #0969da;
+            --incident-bg: #f9f5f1;
+            --incident-update-text: #24292e;
+            --incident-time: #6e7781;
+            --green: #1a7f37;
+            --green-bg: #1a7f37;
+            --yellow: #9a6700;
+            --yellow-bg: #bf8700;
+            --orange: #bc4c00;
+            --orange-bg: #cf6b17;
+            --red: #cf222e;
+            --red-bg: #cf222e;
+            --incident-minor-bg: #bf8700;
+            --incident-major-bg: #b35b2a;
+            --incident-critical-bg: #cf222e;
+            --btn-bg: #f6f8fa;
+            --btn-border: #d0d7de;
+            --btn-text: #24292e;
+            --btn-hover: #e1e4e8;
+            --btn-active-bg: #0969da;
+            --btn-active-text: #fff;
+            --refresh-bg: #24292e;
+            --refresh-hover: #444d56;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0d1117;
+                --bg-secondary: #161b22;
+                --text: #e6edf3;
+                --text-secondary: #8b949e;
+                --border: #30363d;
+                --link: #58a6ff;
+                --incident-bg: #1c1710;
+                --incident-update-text: #e6edf3;
+                --incident-time: #8b949e;
+                --green: #3fb950;
+                --green-bg: #238636;
+                --yellow: #d29922;
+                --yellow-bg: #9e6a03;
+                --orange: #db6d28;
+                --orange-bg: #b35b2a;
+                --red: #f85149;
+                --red-bg: #b62324;
+                --incident-minor-bg: #7c5a00;
+                --incident-major-bg: #8a3e1b;
+                --incident-critical-bg: #b62324;
+                --btn-bg: #21262d;
+                --btn-border: #30363d;
+                --btn-text: #c9d1d9;
+                --btn-hover: #30363d;
+                --btn-active-bg: #1f6feb;
+                --btn-active-text: #fff;
+                --refresh-bg: #f0f6fc;
+                --refresh-hover: #c9d1d9;
+            }
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .page-header {
+            padding: 40px 20px 10px;
+            text-align: center;
+        }
+
+        .page-header h1 {
+            font-size: 1.6rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .page-header .subtitle {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .container {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 0 20px 60px;
+        }
+
+        /* Refresh bar */
+        .refresh-bar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 20px;
+            padding-top: 16px;
+        }
+
+        .refresh-btn {
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 7px 14px;
+            border-radius: 6px;
+            border: 1px solid var(--refresh-bg);
+            background: var(--refresh-bg);
+            color: var(--bg);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .refresh-btn:hover {
+            background: var(--refresh-hover);
+            border-color: var(--refresh-hover);
+        }
+
+        .refresh-btn.spinning .refresh-icon {
+            display: inline-block;
+            animation: spin 0.6s linear;
+        }
+
+        /* Overall status banner */
+        .overall-status {
+            border-radius: 6px;
+            padding: 20px 24px;
+            margin-bottom: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #fff;
+            transition: background 0.4s;
+        }
+
+        .overall-status .status-icon {
+            font-size: 1.3rem;
+            margin-right: 12px;
+        }
+
+        .overall-status .status-text {
+            flex: 1;
+        }
+
+        .overall-status .status-commentary {
+            font-size: 0.8rem;
+            font-weight: 400;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        .status-operational { background: var(--green-bg); }
+        .status-degraded { background: var(--yellow-bg); color: #fff; }
+        .status-major { background: var(--orange-bg); }
+        .status-critical { background: var(--red-bg); }
+
+        /* Component list */
+        .section-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .components-section {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .component {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+
+        .component:last-child {
+            border-bottom: none;
+        }
+
+        .component:hover {
+            background: var(--bg-secondary);
+        }
+
+        .component-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .component-comment {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+            font-style: italic;
+        }
+
+        .component-status {
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .component-status .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .dot-operational { background: var(--green); }
+        .dot-degraded { background: var(--yellow); }
+        .dot-major { background: var(--orange); }
+        .dot-critical { background: var(--red); }
+
+        .text-operational { color: var(--green); }
+        .text-degraded { color: var(--yellow); }
+        .text-major { color: var(--orange); }
+        .text-critical { color: var(--red); }
+
+        /* Incidents */
+        .incidents-section {
+            margin-bottom: 32px;
+        }
+
+        .incident {
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            background: var(--incident-bg);
+        }
+
+        .incident-header {
+            padding: 14px 20px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .incident-header-minor { background: var(--incident-minor-bg); }
+        .incident-header-major { background: var(--incident-major-bg); }
+        .incident-header-critical { background: var(--incident-critical-bg); }
+
+        .incident-header .incident-commentary {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 400;
+            font-style: italic;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        .incident-updates {
+            padding: 16px 20px 8px;
+        }
+
+        .incident-update {
+            margin-bottom: 16px;
+        }
+
+        .incident-update-body {
+            font-size: 0.9rem;
+            color: var(--incident-update-text);
+            line-height: 1.5;
+        }
+
+        .incident-update-body strong {
+            font-weight: 700;
+        }
+
+        .incident-update-time {
+            font-size: 0.8rem;
+            color: var(--incident-time);
+            margin-top: 4px;
+        }
+
+        /* Footer */
+        .page-footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            border-top: 1px solid var(--border);
+            margin-top: 40px;
+        }
+
+        .page-footer a {
+            color: var(--link);
+            text-decoration: none;
+        }
+
+        .page-footer a:hover {
+            text-decoration: underline;
+        }
+
+        .simulate-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        .simulate-bar .mock-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .simulate-bar button {
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 500;
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--btn-border);
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .simulate-bar button:hover {
+            background: var(--btn-hover);
+        }
+
+        .simulate-bar button.active {
+            border-color: var(--btn-active-bg);
+            background: var(--btn-active-bg);
+            color: var(--btn-active-text);
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .loading .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--text-secondary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes shockPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .shocked .overall-status {
+            animation: shockPulse 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-header">
+        <h1>Real GitHub Status</h1>
+        <p class="subtitle">The status page GitHub doesn't want you to see</p>
+    </div>
+
+    <div class="container">
+        <div class="refresh-bar">
+            <button class="refresh-btn" onclick="handleRefresh()" title="Refresh status">
+                <span class="refresh-icon">&#x21bb;</span> Refresh
+            </button>
+        </div>
+        <div id="app">
+            <div class="loading">
+                <div class="spinner"></div>
+                <div>Checking if GitHub remembered to plug the servers back in...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const operationalComments = {
+            "Git Operations": "Wait, git push actually works? Screenshot this.",
+            "API Requests": "The API is responding? Is this a simulation?",
+            "Webhooks": "Webhooks delivering on time? Someone check the calendar, is it Christmas?",
+            "Issues": "Issues are working. The irony of GitHub having no issues is not lost on us.",
+            "Pull Requests": "PRs are merging? Developers worldwide in disbelief.",
+            "Actions": "Actions running? CI/CD teams are crying tears of joy.",
+            "Packages": "npm install actually installing? Historic moment.",
+            "Pages": "GitHub Pages serving content? Even a broken clock is right twice a day.",
+            "Copilot": "Copilot is working? It's generating bugs at full speed. Operational!",
+            "Codespaces": "Codespaces loading? Must be a national holiday.",
+        };
+
+        const degradedComments = {
+            "Git Operations": "Git is 'degraded.' Translation: your push will arrive... eventually. Maybe.",
+            "API Requests": "API is 'experiencing degraded performance.' Aren't we all, GitHub. Aren't we all.",
+            "Webhooks": "Webhooks are degraded. They're trying their absolute hardest not to work.",
+            "Issues": "Issues are degraded. How poetic — the issue tracker has issues.",
+            "Pull Requests": "PRs degraded. Your code review will happen sometime next fiscal year.",
+            "Actions": "Actions degraded. Your CI pipeline is now a CI suggestion.",
+            "Packages": "Packages degraded. npm install is now npm inshallah.",
+            "Pages": "Pages degraded. Your static site is experiencing dynamic failure.",
+            "Copilot": "Copilot degraded. It was already writing questionable code, now it can't even do that.",
+            "Codespaces": "Codespaces degraded. Your cloud IDE is currently more cloud than IDE.",
+        };
+
+        const majorComments = {
+            "Git Operations": "Git Operations are down. 'git push' is now 'git pray.'",
+            "API Requests": "API is having a major outage. REST in peace.",
+            "Webhooks": "Webhooks have a major outage. They've stopped even pretending to work.",
+            "Issues": "Issues are down. You can't even complain about it on GitHub. Beautiful.",
+            "Pull Requests": "PRs are down. Congratulations, nobody can merge to main. Some call this a feature.",
+            "Actions": "Actions major outage. Your deployments are now manual. Welcome back to 2010.",
+            "Packages": "Packages major outage. Somewhere, a node_modules folder weighs a little less today.",
+            "Pages": "Pages major outage. Your portfolio site is currently a 404. Very avant-garde.",
+            "Copilot": "Copilot is down. Developers forced to write their own code. Panic ensues.",
+            "Codespaces": "Codespaces major outage. VS Code in the browser was always just VS Code with extra steps.",
+        };
+
+        const fallbackComments = {
+            operational: "It works. For now. Don't get attached.",
+            degraded_performance: "Trying its best. Its best is not great.",
+            partial_outage: "Partially working. The 'partial' is doing a lot of heavy lifting.",
+            major_outage: "Down. Gone. Resting. Do not disturb.",
+            under_maintenance: "Under maintenance. They're aware something exists, at least.",
+        };
+
+        const overallMessages = {
+            none: {
+                label: "All Systems Operational",
+                commentary: "WAIT, WHAT?! Everything is actually working?! Quick, nobody touch anything! This is rarer than a total solar eclipse. Enjoy it while it lasts — we give it 20 minutes, tops.",
+                icon: "😱",
+                class: "status-operational",
+            },
+            minor: {
+                label: "Some Systems Degraded",
+                commentary: "Some things are kinda-sorta working. GitHub is giving it 60% effort today — which honestly is above average for them.",
+                icon: "😏",
+                class: "status-degraded",
+            },
+            major: {
+                label: "Major System Outage",
+                commentary: "Business as usual! GitHub is doing what it does best — not working. Developers worldwide can finally touch grass.",
+                icon: "🔥",
+                class: "status-major",
+            },
+            critical: {
+                label: "Critical System Outage",
+                commentary: "Everything is on fire. This is the GitHub we know and love. Honestly, it'd be weirder if this wasn't happening.",
+                icon: "💀",
+                class: "status-critical",
+            },
+        };
+
+        function buildMockComponent(name, status) {
+            return { name, status, group: false };
+        }
+
+        const mockScenarios = {
+            degraded: {
+                status: { indicator: "minor", description: "Minor Service Outage" },
+                components: [
+                    buildMockComponent("Git Operations", "degraded_performance"),
+                    buildMockComponent("API Requests", "degraded_performance"),
+                    buildMockComponent("Webhooks", "operational"),
+                    buildMockComponent("Issues", "degraded_performance"),
+                    buildMockComponent("Pull Requests", "operational"),
+                    buildMockComponent("Actions", "degraded_performance"),
+                    buildMockComponent("Packages", "operational"),
+                    buildMockComponent("Pages", "operational"),
+                    buildMockComponent("Copilot", "degraded_performance"),
+                    buildMockComponent("Codespaces", "operational"),
+                ],
+                incidents: [
+                    {
+                        name: "Degraded performance for multiple services",
+                        impact: "minor",
+                        updates: [
+                            { label: "Update", body: "We are continuing to monitor. Some services are recovering, others are pretending to.", time: "Aug 26, 2026 - 11:32 UTC" },
+                            { label: "Investigating", body: "We are investigating reports of degraded performance across multiple services. In other news, water is wet.", time: "Aug 26, 2026 - 10:45 UTC" },
+                        ],
+                    },
+                ],
+                scheduled_maintenances: [],
+            },
+            major: {
+                status: { indicator: "major", description: "Partial System Outage" },
+                components: [
+                    buildMockComponent("Git Operations", "major_outage"),
+                    buildMockComponent("API Requests", "partial_outage"),
+                    buildMockComponent("Webhooks", "major_outage"),
+                    buildMockComponent("Issues", "degraded_performance"),
+                    buildMockComponent("Pull Requests", "major_outage"),
+                    buildMockComponent("Actions", "major_outage"),
+                    buildMockComponent("Packages", "degraded_performance"),
+                    buildMockComponent("Pages", "operational"),
+                    buildMockComponent("Copilot", "partial_outage"),
+                    buildMockComponent("Codespaces", "degraded_performance"),
+                ],
+                incidents: [
+                    {
+                        name: "Major outage affecting core Git infrastructure and connected services",
+                        impact: "major",
+                        updates: [
+                            { label: "Update", body: "We have identified the issue and a fix is being deployed. Engineers are currently staring at dashboards and hoping for the best.", time: "Aug 26, 2026 - 14:15 UTC" },
+                            { label: "Update", body: "Some workflows are recovering. Others have filed for early retirement. Actions and Webhooks remain impacted.", time: "Aug 26, 2026 - 13:50 UTC" },
+                            { label: "Identified", body: "The root cause has been identified. Turns out the servers were homesick and needed a reboot.", time: "Aug 26, 2026 - 13:40 UTC" },
+                            { label: "Investigating", body: "We are investigating reports of failures in core Git operations, Actions, and Webhooks. Yes, again.", time: "Aug 26, 2026 - 12:58 UTC" },
+                        ],
+                    },
+                ],
+                scheduled_maintenances: [],
+            },
+            apocalypse: {
+                status: { indicator: "critical", description: "Critical System Outage" },
+                components: [
+                    buildMockComponent("Git Operations", "major_outage"),
+                    buildMockComponent("API Requests", "major_outage"),
+                    buildMockComponent("Webhooks", "major_outage"),
+                    buildMockComponent("Issues", "major_outage"),
+                    buildMockComponent("Pull Requests", "major_outage"),
+                    buildMockComponent("Actions", "major_outage"),
+                    buildMockComponent("Packages", "degraded_performance"),
+                    buildMockComponent("Pages", "operational"),
+                    buildMockComponent("Copilot", "major_outage"),
+                    buildMockComponent("Codespaces", "major_outage"),
+                ],
+                incidents: [
+                    {
+                        name: "Complete infrastructure failure across all services",
+                        impact: "critical",
+                        updates: [
+                            { label: "Update", body: "Backups are being restored. The good news: we had backups. The bad news: they're from 2019.", time: "Aug 26, 2026 - 16:20 UTC" },
+                            { label: "Update", body: "We are continuing to work on restoring services. The intern who caused this has been given a stern talking-to and a participation trophy.", time: "Aug 26, 2026 - 15:50 UTC" },
+                            { label: "Identified", body: "We have identified the cause. A routine maintenance script had an unexpected side effect. The side effect was deleting everything. DNS also went down — ironically, you can't even Google how to fix DNS when DNS is down.", time: "Aug 26, 2026 - 15:30 UTC" },
+                            { label: "Investigating", body: "We are investigating a complete infrastructure failure. All hands on deck. Even the marketing team is running kubectl commands.", time: "Aug 26, 2026 - 15:00 UTC" },
+                        ],
+                    },
+                ],
+                scheduled_maintenances: [],
+            },
+        };
+
+        let currentMock = null;
+        let lastLiveData = null;
+
+        function setMock(scenario) {
+            currentMock = scenario;
+            document.querySelectorAll(".simulate-bar button").forEach(b => b.classList.remove("active"));
+            const id = scenario ? `mock-${scenario}` : "mock-live";
+            document.getElementById(id).classList.add("active");
+
+            if (scenario) {
+                render(mockScenarios[scenario]);
+            } else if (lastLiveData) {
+                render(lastLiveData);
+            } else {
+                fetchStatus();
+            }
+        }
+
+        function handleRefresh() {
+            const btn = document.querySelector(".refresh-btn");
+            btn.classList.add("spinning");
+            setTimeout(() => btn.classList.remove("spinning"), 600);
+
+            if (currentMock) {
+                render(mockScenarios[currentMock]);
+            } else {
+                fetchStatus();
+            }
+        }
+
+        function getComponentComment(name, status) {
+            if (status === "operational") return operationalComments[name] || fallbackComments.operational;
+            if (status === "degraded_performance") return degradedComments[name] || fallbackComments.degraded_performance;
+            if (status === "partial_outage") return majorComments[name] || fallbackComments.partial_outage;
+            if (status === "major_outage") return majorComments[name] || fallbackComments.major_outage;
+            return fallbackComments[status] || "Status unknown. Even GitHub doesn't know what's going on.";
+        }
+
+        function getStatusLabel(status) {
+            return { operational: "Operational", degraded_performance: "Degraded", partial_outage: "Partial Outage", major_outage: "Major Outage", under_maintenance: "Maintenance" }[status] || status;
+        }
+
+        function getDotClass(status) {
+            return { operational: "dot-operational", degraded_performance: "dot-degraded", partial_outage: "dot-major", major_outage: "dot-critical" }[status] || "dot-operational";
+        }
+
+        function getTextClass(status) {
+            return { operational: "text-operational", degraded_performance: "text-degraded", partial_outage: "text-major", major_outage: "text-critical" }[status] || "text-operational";
+        }
+
+        function getIncidentCommentary(incident) {
+            return {
+                none: "They say it's nothing. We've heard that before.",
+                minor: `"Minor" incident. That's GitHub-speak for "we broke something but don't want to admit how bad it is."`,
+                major: "Major incident. Translation: someone tripped over the power cable again.",
+                critical: "Critical incident. The hamsters powering the servers have gone on strike.",
+            }[incident.impact] || "An incident exists. GitHub is aware. That's about all we can promise.";
+        }
+
+        async function fetchStatus() {
+            try {
+                const res = await fetch("https://www.githubstatus.com/api/v2/summary.json");
+                const data = await res.json();
+                lastLiveData = data;
+                if (!currentMock) render(data);
+            } catch (e) {
+                document.getElementById("app").innerHTML = `
+                    <div class="overall-status status-critical">
+                        <span class="status-icon">💀</span>
+                        <div class="status-text">
+                            <div>Can't even reach the status page</div>
+                            <div class="status-commentary">
+                                The status page for the status page is down. We've reached peak GitHub.
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function render(data) {
+            const indicator = data.status.indicator;
+            const overall = overallMessages[indicator] || overallMessages.critical;
+            const allOperational = indicator === "none";
+
+            const components = data.components.filter(c =>
+                !c.group && c.name !== "Visit www.githubstatus.com for more information"
+            );
+
+            let html = "";
+
+            if (allOperational) html += `<div class="shocked">`;
+
+            html += `
+                <div class="overall-status ${overall.class}">
+                    <span class="status-icon">${overall.icon}</span>
+                    <div class="status-text">
+                        <div>${overall.label}</div>
+                        <div class="status-commentary">${overall.commentary}</div>
+                    </div>
+                </div>
+            `;
+
+            // Incidents above components
+            if (data.incidents && data.incidents.length > 0) {
+                html += `<div class="incidents-section">`;
+                for (const inc of data.incidents) {
+                    const headerClass = { none: "incident-header-minor", minor: "incident-header-minor", major: "incident-header-major", critical: "incident-header-critical" }[inc.impact] || "incident-header-major";
+
+                    html += `
+                        <div class="incident">
+                            <div class="incident-header ${headerClass}">
+                                <span>${inc.name}</span>
+                                <span class="incident-commentary">${getIncidentCommentary(inc)}</span>
+                            </div>
+                            <div class="incident-updates">`;
+
+                    if (inc.incident_updates && inc.incident_updates.length > 0) {
+                        for (const upd of inc.incident_updates) {
+                            const label = upd.status.charAt(0).toUpperCase() + upd.status.slice(1);
+                            const time = new Date(upd.created_at).toLocaleString("en-US", {
+                                month: "short", day: "numeric", year: "numeric",
+                                hour: "2-digit", minute: "2-digit", timeZoneName: "short"
+                            });
+                            html += `
+                                <div class="incident-update">
+                                    <div class="incident-update-body"><strong>${label}</strong> - ${upd.body}</div>
+                                    <div class="incident-update-time">${time}</div>
+                                </div>`;
+                        }
+                    }
+                    if (inc.updates && inc.updates.length > 0) {
+                        for (const upd of inc.updates) {
+                            html += `
+                                <div class="incident-update">
+                                    <div class="incident-update-body"><strong>${upd.label}</strong> - ${upd.body}</div>
+                                    <div class="incident-update-time">${upd.time}</div>
+                                </div>`;
+                        }
+                    }
+
+                    html += `</div></div>`;
+                }
+                html += `</div>`;
+            } else if (!allOperational) {
+                html += `
+                    <div class="incidents-section">
+                        <div class="incident">
+                            <div class="incident-header incident-header-major">
+                                <span>No listed incidents</span>
+                                <span class="incident-commentary">Things are broken but no incidents listed. GitHub has mastered the art of denial.</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Components
+            const sectionTitles = {
+                none: "Components (a.k.a. things that somehow work right now)",
+                minor: "Components (a.k.a. the usual mess)",
+                major: "Components (a.k.a. Tuesday)",
+                critical: "Components (a.k.a. the apocalypse)",
+            };
+            html += `<h2 class="section-title">${sectionTitles[indicator] || sectionTitles.critical}</h2>`;
+
+            html += `<div class="components-section">`;
+            for (const c of components) {
+                const comment = getComponentComment(c.name, c.status);
+                html += `
+                    <div class="component">
+                        <div>
+                            <div class="component-name">${c.name}</div>
+                            <div class="component-comment">${comment}</div>
+                        </div>
+                        <div class="component-status ${getTextClass(c.status)}">
+                            <span>${getStatusLabel(c.status)}</span>
+                            <span class="dot ${getDotClass(c.status)}"></span>
+                        </div>
+                    </div>
+                `;
+            }
+            html += `</div>`;
+
+            if (allOperational) html += `</div>`;
+
+            // Footer with simulate bar
+            html += `
+                <div class="page-footer">
+                    <p>This is a parody. Real status at <a href="https://www.githubstatus.com" target="_blank" rel="noopener">githubstatus.com</a></p>
+                    <p style="margin-top: 6px;">Data refreshes every 60 seconds — because things change fast when GitHub is involved.</p>
+                    <p style="margin-top: 6px;">Last checked: ${new Date().toLocaleTimeString()}${currentMock ? ' (simulated)' : ''}</p>
+                    <div class="simulate-bar">
+                        <span class="mock-label">Simulate:</span>
+                        <button onclick="setMock(null)" id="mock-live" class="${!currentMock ? 'active' : ''}">Live</button>
+                        <button onclick="setMock('degraded')" id="mock-degraded" class="${currentMock === 'degraded' ? 'active' : ''}">Degraded</button>
+                        <button onclick="setMock('major')" id="mock-major" class="${currentMock === 'major' ? 'active' : ''}">Major Outage</button>
+                        <button onclick="setMock('apocalypse')" id="mock-apocalypse" class="${currentMock === 'apocalypse' ? 'active' : ''}">Apocalypse</button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById("app").innerHTML = html;
+        }
+
+        fetchStatus();
+        setInterval(fetchStatus, 60000);
+    </script>
+</body>
+</html>
